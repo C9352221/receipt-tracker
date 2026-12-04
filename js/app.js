@@ -472,17 +472,30 @@ async function showDetail(id) {
 
     // Populate trip dropdown with existing trips
     const editTrip = document.getElementById('editTrip');
-    while (editTrip.options.length > 1) editTrip.remove(1);
+    const editTripNew = document.getElementById('editTripNew');
+    // Keep "No trip" (first) and "+ New trip..." (last); rebuild the trips between them
+    while (editTrip.options.length > 2) editTrip.remove(1);
+    const editNewOpt = editTrip.options[editTrip.options.length - 1];
     try {
       const tripData = await apiCall('GET', '/trips');
       for (const trip of tripData.trips) {
         const opt = document.createElement('option');
         opt.value = trip.name;
         opt.textContent = trip.name;
-        editTrip.appendChild(opt);
+        editTrip.insertBefore(opt, editNewOpt);
       }
     } catch { /* trips endpoint may not be deployed yet */ }
+    editTripNew.value = '';
+    editTripNew.style.display = 'none';
     editTrip.value = receipt.trip_name || '';
+    if (receipt.trip_name && editTrip.value !== receipt.trip_name) {
+      // Trip not in the list (e.g. trips endpoint failed): keep it selectable
+      const opt = document.createElement('option');
+      opt.value = receipt.trip_name;
+      opt.textContent = receipt.trip_name;
+      editTrip.insertBefore(opt, editNewOpt);
+      editTrip.value = receipt.trip_name;
+    }
 
     // Read-only metadata
     const fields = [
@@ -524,7 +537,7 @@ document.getElementById('saveReceiptBtn').addEventListener('click', async () => 
     currency: document.getElementById('editCurrency').value || null,
     receipt_date: document.getElementById('editDate').value || null,
     category: document.getElementById('editCategory').value || null,
-    trip_name: document.getElementById('editTrip').value || null,
+    trip_name: getEditTripName(),
     description: document.getElementById('editDescription').value.trim() || null,
   };
 
@@ -619,3 +632,24 @@ function debounce(fn, ms) {
     timer = setTimeout(() => fn(...args), ms);
   };
 }
+
+// --- Edit form: "+ New trip..." ---
+function getEditTripName() {
+  const sel = document.getElementById('editTrip');
+  if (sel.value === '__new__') {
+    return document.getElementById('editTripNew').value.trim() || null;
+  }
+  return sel.value || null;
+}
+
+document.getElementById('editTrip').addEventListener('change', () => {
+  const sel = document.getElementById('editTrip');
+  const input = document.getElementById('editTripNew');
+  if (sel.value === '__new__') {
+    input.style.display = 'block';
+    input.focus();
+  } else {
+    input.style.display = 'none';
+    input.value = '';
+  }
+});
